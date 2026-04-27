@@ -1,0 +1,395 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Embank</title>
+
+<style>
+*{
+  margin:0;
+  padding:0;
+  box-sizing:border-box;
+  font-family:Arial,sans-serif;
+}
+
+body{
+  background:linear-gradient(145deg,#000,#064e3b);
+  min-height:100vh;
+  display:flex;
+  justify-content:center;
+  align-items:center;
+  padding:12px;
+}
+
+.app{
+  width:100%;
+  max-width:700px;
+  background:#fff;
+  border-radius:22px;
+  overflow:hidden;
+}
+
+.header{
+  background:#000;
+  color:#fff;
+  padding:20px;
+}
+
+.logo{
+  font-size:1.5rem;
+  color:#22c55e;
+  font-weight:bold;
+}
+
+.nav{
+  display:flex;
+  gap:8px;
+  padding:10px;
+  background:#111;
+}
+
+.nav button{
+  flex:1;
+  border:none;
+  padding:12px;
+  border-radius:14px;
+  background:#065f46;
+  color:#fff;
+}
+
+.content{
+  padding:16px;
+}
+
+.grid{
+  display:grid;
+  grid-template-columns:repeat(2,1fr);
+  gap:10px;
+  margin-bottom:16px;
+}
+
+.box{
+  background:#f8fafc;
+  border:1px solid #e5e7eb;
+  border-radius:16px;
+  padding:14px;
+}
+
+.small{
+  font-size:12px;
+  color:#666;
+}
+
+.big{
+  font-size:20px;
+  font-weight:bold;
+  margin-top:4px;
+}
+
+.card{
+  border:1px solid #eee;
+  border-radius:16px;
+  padding:14px;
+  margin-bottom:12px;
+}
+
+input,select{
+  width:100%;
+  padding:12px;
+  border-radius:12px;
+  border:1px solid #ccc;
+  margin:6px 0;
+}
+
+button.action{
+  width:100%;
+  padding:12px;
+  border:none;
+  border-radius:12px;
+  background:#000;
+  color:#fff;
+  margin-top:8px;
+}
+
+.tag{
+  display:inline-block;
+  padding:4px 10px;
+  border-radius:20px;
+  color:#fff;
+  font-size:12px;
+}
+
+.ok{
+  background:#16a34a;
+}
+
+.atrasado{
+  background:#b91c1c;
+}
+</style>
+</head>
+
+<body>
+
+<div class="app">
+
+  <div class="header">
+    <div class="logo">🏦 Embank</div>
+  </div>
+
+  <div class="nav">
+    <button onclick="home()">Início</button>
+    <button onclick="clientesTela()">Cliente</button>
+    <button onclick="novoEmprestimo()">+ Empréstimo</button>
+  </div>
+
+  <div class="content" id="content"></div>
+
+</div>
+
+<script>
+
+let clientes = JSON.parse(localStorage.getItem('clientes') || '[]');
+let emprestimos = JSON.parse(localStorage.getItem('emprestimos') || '[]');
+
+function salvar(){
+  localStorage.setItem('clientes', JSON.stringify(clientes));
+  localStorage.setItem('emprestimos', JSON.stringify(emprestimos));
+}
+
+function resumo(){
+  let totalEmprestado = 0;
+  let totalReceber = 0;
+  let emAtraso = 0;
+
+  emprestimos.forEach(e=>{
+    totalEmprestado += Number(e.valor);
+
+    let total = Number(e.valor);
+
+    if(e.tipo === 'quinzenal') total *= 1.20;
+    if(e.tipo === 'mensal') total *= 1.25;
+    if(e.tipo === 'parcelado') total *= Math.pow(1.20, Number(e.parcelas || 1));
+
+    totalReceber += total;
+
+    if(new Date() > new Date(e.data)){
+      emAtraso += total;
+    }
+  });
+
+  return {
+    totalEmprestado,
+    totalReceber,
+    emAtraso
+  };
+}
+
+function home(){
+
+  let r = resumo();
+
+  let html = `
+    <div class="grid">
+      <div class="box">
+        <div class="small">Total Emprestado</div>
+        <div class="big">R$ ${r.totalEmprestado.toFixed(2)}</div>
+      </div>
+
+      <div class="box">
+        <div class="small">Em Atraso</div>
+        <div class="big">R$ ${r.emAtraso.toFixed(2)}</div>
+      </div>
+
+      <div class="box">
+        <div class="small">Total a Receber</div>
+        <div class="big">R$ ${r.totalReceber.toFixed(2)}</div>
+      </div>
+
+      <div class="box">
+        <div class="small">Clientes</div>
+        <div class="big">${clientes.length}</div>
+      </div>
+    </div>
+
+    <h3>Empréstimos</h3>
+  `;
+
+  emprestimos.forEach((e,index)=>{
+
+    const atrasado = new Date() > new Date(e.data);
+
+    html += `
+      <div class="card">
+        <b>${e.nome}</b><br><br>
+
+        <div class="small">
+          Valor: R$ ${Number(e.valor).toFixed(2)}
+        </div>
+
+        <div class="small">
+          Tipo: ${e.tipo}
+        </div>
+
+        <div class="small">
+          Vencimento: ${e.data}
+        </div>
+
+        <br>
+
+        <span class="tag ${atrasado ? 'atrasado' : 'ok'}">
+          ${atrasado ? 'ATRASADO' : 'EM DIA'}
+        </span>
+
+        <br><br>
+
+        <button class="action"
+          onclick="apagarEmprestimo(${index})">
+          🗑 Apagar
+        </button>
+
+      </div>
+    `;
+  });
+
+  document.getElementById("content").innerHTML = html;
+}
+
+function apagarEmprestimo(i){
+  emprestimos.splice(i,1);
+  salvar();
+  home();
+}
+
+function clientesTela(){
+
+  let html = `
+    <h3>Cliente</h3>
+
+    <input id="nome" placeholder="Nome do cliente">
+
+    <button class="action"
+      onclick="salvarCliente()">
+      Salvar Nome
+    </button>
+
+    <br><br>
+  `;
+
+  clientes.forEach((c,i)=>{
+    html += `
+      <div class="card">
+        ${c}
+        <button onclick="excluirCliente(${i})">
+          Excluir
+        </button>
+      </div>
+    `;
+  });
+
+  document.getElementById("content").innerHTML = html;
+}
+
+function salvarCliente(){
+  const nome = document.getElementById("nome").value;
+
+  if(!nome){
+    return alert("Digite o nome");
+  }
+
+  clientes.push(nome);
+  salvar();
+  clientesTela();
+}
+
+function excluirCliente(i){
+  clientes.splice(i,1);
+  salvar();
+  clientesTela();
+}
+
+function novoEmprestimo(){
+
+  if(clientes.length === 0){
+    return alert("Cadastre um cliente primeiro");
+  }
+
+  let opcoes = clientes.map(c =>
+    `<option>${c}</option>`
+  ).join('');
+
+  document.getElementById("content").innerHTML = `
+    <h3>Novo Empréstimo</h3>
+
+    <select id="cliente">
+      ${opcoes}
+    </select>
+
+    <input id="valor"
+      type="number"
+      placeholder="Valor">
+
+    <select id="tipo">
+      <option value="quinzenal">
+        Quinzenal (20%)
+      </option>
+
+      <option value="mensal">
+        Mensal (25%)
+      </option>
+
+      <option value="parcelado">
+        Parcelado (20% por parcela)
+      </option>
+    </select>
+
+    <input id="juros"
+      type="number"
+      placeholder="Juros adicional (%)">
+
+    <input id="multa"
+      type="number"
+      placeholder="Taxa diária de atraso (%)">
+
+    <input id="parcelas"
+      type="number"
+      placeholder="Parcelas (se parcelado)">
+
+    <input id="data"
+      type="date">
+
+    <button class="action"
+      onclick="salvarEmprestimo()">
+      Salvar Empréstimo
+    </button>
+  `;
+}
+
+function salvarEmprestimo(){
+
+  const emp = {
+    nome: document.getElementById("cliente").value,
+    valor: document.getElementById("valor").value,
+    tipo: document.getElementById("tipo").value,
+    juros: document.getElementById("juros").value || 0,
+    multa: document.getElementById("multa").value || 0,
+    parcelas: document.getElementById("parcelas").value,
+    data: document.getElementById("data").value
+  };
+
+  if(!emp.valor || !emp.data){
+    return alert("Preencha os campos");
+  }
+
+  emprestimos.push(emp);
+  salvar();
+  home();
+}
+
+home();
+
+</script>
+
+</body>
+</html>
